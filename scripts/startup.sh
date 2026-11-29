@@ -33,6 +33,8 @@ if ! command -v docker >/dev/null 2>&1; then
 fi
 command -v lvs >/dev/null 2>&1 || { apt-get update -y; apt-get install -y lvm2; }
 command -v jq  >/dev/null 2>&1 || { apt-get update -y; apt-get install -y jq git; }
+# Apache Bench (ab) for tests/run_tests.sh
+command -v ab  >/dev/null 2>&1 || { apt-get update -y; apt-get install -y apache2-utils; }
 
 # ---------- 2. LVM: two logical volumes on the data disk ----------
 # db     -> /data/db  (database files)
@@ -99,8 +101,36 @@ umask 022
 
 # ---------- 5. Start containers (a no-op if they are already running) ----------
 export DINING_DB_PATH=/data/db/mariadb
+# Non-secret settings for compose.ai.yml (WEB_IMAGE, WEB_PORT, CHAT_MODEL) come from an optional
+# deploy.env file kept in the repo next to compose.yml. Never put passwords in it.
+if [ -f deploy.env ]; then
+  set -a
+  # shellcheck disable=SC1091
+  . ./deploy.env
+  set +a
+fi
 COMPOSE_FILES=(-f compose.yml)
 # The AI services live in their own file; include it when present.
-[ -f compose.ai.yml ] && COMPOSE_FILES+=(-f compose.ai.yml)
-docker compose "${COMPOSE_FILES[@]}" up -d --wait
+if [ -f compose.ai.yml ]; then
+  if [ -n "${WEB_IMAGE:-}" ]; then
+    COMPOSE_FILES+=(-f compose.ai.yml)
+  else
+    # compose.ai.yml refuses to load without WEB_IMAGE, which would stop the database too.
+    echo "WARNING: WEB_IMAGE not set (add it to deploy.env); starting the database only"
+  fi
+fi
+# Not fatal: on a first boot the models may not be pulled yet, so the inference health check
+# can time out. The infrastructure above is already built; fix the cause and re-run the script.
+docker compose "${COMPOSE_FILES[@]}" up -d --wait \
+  || echo "WARNING: docker compose up did not finish cleanly (see messages above)"
+
+# ---------- 6. Web autoscaler (3 to 6 containers), kept running by systemd ----------
+if [ -f "$APP_DIR/scripts/rag-autoscale.service" ] && [ -n "${WEB_IMAGE:-}" ]; then
+  chmod +x "$APP_DIR/scripts/autoscale.sh"
+  install -m 0644 "$APP_DIR/scripts/rag-autoscale.service" /etc/systemd/system/rag-autoscale.service
+  systemctl daemon-reload
+  systemctl enable --now rag-autoscale
+else
+  echo "autoscaler not installed (needs scripts/rag-autoscale.service and WEB_IMAGE in deploy.env)"
+fi
 echo "=== startup finished $(date -Is) ==="
