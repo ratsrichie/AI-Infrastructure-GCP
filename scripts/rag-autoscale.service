@@ -1,0 +1,19 @@
+# Keeps scripts/autoscale.sh running across crashes and reboots.
+# Install on the VM (B can add these lines to startup.sh, they are safe to repeat):
+#   install -m 0644 /opt/rag/scripts/rag-autoscale.service /etc/systemd/system/rag-autoscale.service
+#   chmod +x /opt/rag/scripts/autoscale.sh
+#   systemctl daemon-reload && systemctl enable --now rag-autoscale
+# Watch it:  journalctl -u rag-autoscale -f      or      tail -f /var/log/rag-autoscale.log
+[Unit]
+Description=RAG web-tier autoscaler (3 to 6 containers)
+After=docker.service network-online.target
+Requires=docker.service
+
+[Service]
+Type=simple
+ExecStart=/opt/rag/scripts/autoscale.sh
+Restart=always
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target
