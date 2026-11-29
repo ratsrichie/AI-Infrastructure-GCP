@@ -119,10 +119,66 @@ if [ -f compose.ai.yml ]; then
     echo "WARNING: WEB_IMAGE not set (add it to deploy.env); starting the database only"
   fi
 fi
+# ---------- 5a. Stage the model weights on the /models volume (no manual pull) ----------
+# The Ollama replicas sit on an internal-only network with no internet, so a temporary
+# container on the normal network downloads the models into the shared folder. Models that
+# are already there are skipped, so this is cheap on every later boot.
+EMBED_MODEL="${EMBED_MODEL:-nomic-embed-text:v1.5}"
+stage_models() {
+  local image m
+  image="$(grep -m1 -E '^[[:space:]]+image: ollama/ollama' compose.ai.yml | awk '{print $2}')"
+  image="${image:-ollama/ollama:0.11.10}"
+  docker rm -f ollama-stage >/dev/null 2>&1 || true
+  docker run -d --name ollama-stage -v /models/ollama:/root/.ollama "$image" >/dev/null
+  for _ in $(seq 1 30); do
+    docker exec ollama-stage ollama list >/dev/null 2>&1 && break
+    sleep 2
+  done
+  for m in "$EMBED_MODEL" "${CHAT_MODEL:-}"; do
+    [ -n "$m" ] || continue
+    if docker exec ollama-stage ollama show "$m" >/dev/null 2>&1; then
+      echo "model $m already staged"
+    else
+      echo "pulling model $m"
+      docker exec ollama-stage ollama pull "$m" || echo "WARNING: could not pull $m"
+    fi
+  done
+  docker rm -f ollama-stage >/dev/null 2>&1 || true
+}
+if [ -f compose.ai.yml ]; then
+  stage_models || echo "WARNING: model staging failed (see messages above)"
+fi
+
 # Not fatal: on a first boot the models may not be pulled yet, so the inference health check
 # can time out. The infrastructure above is already built; fix the cause and re-run the script.
 docker compose "${COMPOSE_FILES[@]}" up -d --wait \
   || echo "WARNING: docker compose up did not finish cleanly (see messages above)"
+
+# ---------- 5b. Load the embeddings into the database (no manual step) ----------
+# scripts/embed.py embeds only the chunks that have no vector yet, so re-running it on every
+# boot is safe and adds nothing once the database is full. It runs in a small container on
+# the internal network, with pymysql baked into an image built here (the internal network
+# has no internet, so a pip install inside it would fail).
+ingest_embeddings() {
+  local net
+  net="$(docker network ls --filter name=dining_internal --format '{{.Name}}' | head -n1)"
+  [ -n "$net" ] || { echo "no dining_internal network found, skipping ingestion"; return 0; }
+  if ! docker image inspect rag-ingest:1 >/dev/null 2>&1; then
+    docker build -q -t rag-ingest:1 - <<'DOCKERFILE'
+FROM python:3.12.8-slim
+RUN pip install --no-cache-dir pymysql==1.1.1
+DOCKERFILE
+  fi
+  docker run --rm --network "$net" \
+    -e DB_HOST=mariadb -e DB_PASSWORD_FILE=/run/secrets/dining_db_password \
+    -e OLLAMA_URL=http://ollama:11434 \
+    -v "$PWD/scripts/embed.py:/app/embed.py:ro" \
+    -v "$PWD/secrets/db_password.txt:/run/secrets/dining_db_password:ro" \
+    rag-ingest:1 python /app/embed.py --model "$EMBED_MODEL"
+}
+if [ "${#COMPOSE_FILES[@]}" -gt 2 ] && [ -f scripts/embed.py ]; then
+  ingest_embeddings || echo "WARNING: embedding load did not finish (models missing or Ollama down); it retries on the next run"
+fi
 
 # ---------- 6. Web autoscaler (3 to 6 containers), kept running by systemd ----------
 if [ -f "$APP_DIR/scripts/rag-autoscale.service" ] && [ -n "${WEB_IMAGE:-}" ]; then
