@@ -1,4 +1,19 @@
+# AI + web tier overlay (owner: C, with D for the Ollama services).
+# Used together with A's compose.yml, exactly as startup.sh does:
+#   docker compose -f compose.yml -f compose.ai.yml up -d --wait
+# compose.yml (A) is NOT modified: it provides mariadb, the dining_internal network and the
+# secrets referenced here. Relative paths assume this file sits in florida-poly-dining/.
+#
+# Variables startup.sh must export (nothing secret; the repo rules forbid committing .env):
+#   WEB_IMAGE        pinned web front-end image (REQUIRED, no 'latest')
+#   WEB_PORT         port the web app listens on (default 8080)
+#   CHAT_MODEL       chat model tag (placeholder llama3.2:3b until D confirms)
+#
+# Networks: 'edge' (normal bridge) is attached only to nginx, which publishes port 80.
+# Everything else stays on dining_internal (internal:true, defined in compose.yml).
+
 services:
+  # ---- Inference replicas (D's settings kept as written; C added networks, healthcheck, logging) ----
   ollama-1:
     image: ollama/ollama:0.11.10
     restart: unless-stopped
@@ -13,7 +28,95 @@ services:
         target: /root/.ollama
         bind:
           create_host_path: false
+    # No 'ports': reachable only on dining_internal. (Without this key the container would
+    # land on a different network and Nginx could not reach it.)
+    networks:
+      - dining_internal
+    healthcheck:
+      # Ready = both models are present. D's script does the full 768-dim embedding probe.
+      test: [CMD-SHELL, "ollama show nomic-embed-text:v1.5 >/dev/null 2>&1 && ollama show ${CHAT_MODEL:-llama3.2:3b} >/dev/null 2>&1"]
+      interval: 15s
+      timeout: 10s
+      retries: 8
+      start_period: 90s
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
 
   ollama-2:
     extends:
       service: ollama-1
+
+  # ---- Web front end (do NOT set container_name: it breaks --scale web=N) ----
+  web:
+    image: ${WEB_IMAGE:?set WEB_IMAGE to a pinned image tag}
+    restart: unless-stopped
+    environment:
+      PORT: ${WEB_PORT:-8080}
+      OLLAMA_URL: http://ollama:11434      # the Nginx inference alias, not a replica directly
+      CHAT_MODEL: ${CHAT_MODEL:-llama3.2:3b}
+      EMBED_MODEL: nomic-embed-text:v1.5
+      DB_HOST: mariadb
+      DB_NAME: flpoly_dining
+      DB_USER: dining_app
+      DB_PASSWORD_FILE: /run/secrets/dining_db_password
+    secrets:
+      - dining_db_password
+    expose:
+      - "${WEB_PORT:-8080}"
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    networks:
+      - dining_internal
+    deploy:
+      replicas: 3                          # minimum; the autoscaler uses --scale web=3..6
+    cpus: 0.5
+    mem_limit: 512m
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+  # ---- Load balancer: public web ingress + internal 'ollama' inference alias ----
+  nginx:
+    image: nginx:1.27.3
+    restart: unless-stopped
+    ports:
+      - "80:80"                            # only published port on the whole stack
+    volumes:
+      - ./nginx/nginx.conf:/etc/nginx/nginx.conf:ro
+    # Deliberately NOT gated on inference health: if the models are missing or both replicas
+    # are down, the site must still load and show the "AI unavailable" message. 'service_started'
+    # is enough for Docker DNS to know ollama-1/ollama-2 when Nginx starts.
+    depends_on:
+      ollama-1:
+        condition: service_started
+      ollama-2:
+        condition: service_started
+      web:
+        condition: service_started
+    networks:
+      edge: {}
+      dining_internal:
+        aliases:
+          - ollama                         # A's embed.py default URL http://ollama:11434 lands here
+    cpus: 0.5
+    mem_limit: 256m
+    healthcheck:
+      test: [CMD, bash, -c, "nginx -t >/dev/null 2>&1 && echo > /dev/tcp/127.0.0.1/80"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+    logging:
+      driver: json-file
+      options:
+        max-size: 10m
+        max-file: '3'
+
+networks:
+  edge:
+    driver: bridge
