@@ -30,8 +30,6 @@ LLM_MODEL = os.environ.get("CHAT_MODEL") or os.environ.get("LLM_MODEL") or "qwen
 TOP_K = int(os.environ.get("TOP_K", "4"))
 NUM_CTX = int(os.environ.get("NUM_CTX", "2048"))
 NUM_PREDICT = int(os.environ.get("NUM_PREDICT", "200"))
-NUM_THREAD = int(os.environ.get("NUM_THREAD", "0"))
-THREAD_OPT = {"num_thread": NUM_THREAD} if NUM_THREAD else {}
 
 DB_HOST = os.environ.get("DB_HOST", "mariadb")
 DB_NAME = os.environ.get("DB_NAME", "flpoly_dining")
