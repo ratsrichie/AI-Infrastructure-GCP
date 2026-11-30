@@ -66,6 +66,8 @@ services:
       DB_NAME: flpoly_dining
       DB_USER: dining_app
       DB_PASSWORD_FILE: /run/secrets/dining_db_password
+      TOP_K: "2"
+      NUM_PREDICT: "120"
     secrets:
       - dining_db_password
     healthcheck:
