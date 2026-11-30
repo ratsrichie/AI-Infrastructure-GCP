@@ -11,6 +11,7 @@ Requires=docker.service
 
 [Service]
 Type=simple
+EnvironmentFile=-/opt/rag/florida-poly-dining/deploy.env
 ExecStart=/opt/rag/scripts/autoscale.sh
 Restart=always
 RestartSec=5
