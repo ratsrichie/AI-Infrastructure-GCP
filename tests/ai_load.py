@@ -10,7 +10,7 @@ prints a pass/fail line per level and a short bottleneck analysis.
 
 Run on the VM (needs only the Python standard library):
     python3 tests/ai_load.py
-    python3 tests/ai_load.py --users 1,5,10 --requests-per-user 4 --note "built with Claude"
+    python3 tests/ai_load.py --users 1,5,10 --requests-per-user 4
 
 PASS CRITERIA (per level; thresholds are arguments, justified in docs/memory-sizing.md and the report):
   - error rate <= --max-error-rate (default 5%). An error is any answer that is not HTTP 200 with
