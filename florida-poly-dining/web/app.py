@@ -74,7 +74,8 @@ def ollama_post(path, payload, timeout):
 def embed(question):
     # nomic-embed-text expects a task prefix; documents are embedded with "search_document: ".
     data = ollama_post("/api/embed",
-                       {"model": EMBED_MODEL, "input": "search_query: " + question}, timeout=60)
+                       {"model": EMBED_MODEL, "input": "search_query: " + question,
+                        "keep_alive": -1}, timeout=60)
     return data["embeddings"][0]
 
 
@@ -111,7 +112,7 @@ def generate(question, rows):
         {
             "model": LLM_MODEL,
             "stream": False,
-            "keep_alive": "30m",
+            "keep_alive": -1,
             "options": {"temperature": 0.2, "num_ctx": NUM_CTX, "num_predict": NUM_PREDICT},
             "messages": [
                 {"role": "system", "content": SYSTEM_PROMPT},
