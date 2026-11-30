@@ -1,0 +1,11 @@
+groups:
+  - name: rag-lvm-alerts
+    rules:
+      - alert: LVMVolumeUsageHigh
+        expr: 100 * (1 - node_filesystem_avail_bytes{mountpoint=~"/data/db|/models"} / node_filesystem_size_bytes{mountpoint=~"/data/db|/models"}) > 80
+        for: 30s
+        labels:
+          severity: warning
+        annotations:
+          summary: "LVM volume {{ $labels.mountpoint }} is over 80% full"
+          description: "The {{ $labels.mountpoint }} volume has been above 80% usage for at least 30 seconds."
