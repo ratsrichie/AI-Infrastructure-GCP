@@ -17,7 +17,7 @@ services:
   ollama-1:
     image: ollama/ollama:0.11.10
     restart: unless-stopped
-    cpus: 2.0
+    cpus: 3.0
     mem_limit: 4g
     environment:
       OLLAMA_CONTEXT_LENGTH: "2048"
