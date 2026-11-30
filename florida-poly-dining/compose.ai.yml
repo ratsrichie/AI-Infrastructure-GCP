@@ -51,6 +51,9 @@ services:
 
   # ---- Web front end (do NOT set container_name: it breaks --scale web=N) ----
   web:
+    # Built from ./web (the Flask RAG app). The built image is tagged WEB_IMAGE (a pinned
+    # version such as flpoly-web:1.0 from deploy.env), which the autoscaler reuses.
+    build: ./web
     image: ${WEB_IMAGE:?set WEB_IMAGE to a pinned image tag}
     restart: unless-stopped
     environment:
@@ -64,6 +67,13 @@ services:
       DB_PASSWORD_FILE: /run/secrets/dining_db_password
     secrets:
       - dining_db_password
+    healthcheck:
+      # Readiness = the app answers and can reach the database (not inference; see app.py).
+      test: [CMD, python, -c, "import os,urllib.request as u; u.urlopen('http://127.0.0.1:%s/healthz' % os.environ['PORT'], timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
     expose:
       - "${WEB_PORT:-8080}"
     depends_on:

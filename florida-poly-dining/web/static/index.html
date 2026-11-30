@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Florida Poly Dining</title>
+<style>
+  :root {
+    --ink: #15293b;
+    --paper: #f2f5f7;
+    --card: #ffffff;
+    --line: #c8d2da;
+    --muted: #53657a;
+    --accent: #0f766e;
+    --accent-ink: #ffffff;
+    --alert: #9a3412;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  * { box-sizing: border-box; }
+  html { background: var(--paper); }
+  body {
+    margin: 0;
+    color: var(--ink);
+    font: 1rem/1.55 var(--sans);
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+  }
+  header, main, form { width: 100%; max-width: 44rem; margin: 0 auto; padding-inline: 1.25rem; }
+  header { padding-top: 2.5rem; padding-bottom: 1rem; }
+  h1 { font: 600 2.1rem/1.15 var(--serif); margin: 0 0 .4rem; letter-spacing: -.01em; }
+  header p { margin: 0; color: var(--muted); max-width: 34rem; }
+  main { flex: 1; padding-bottom: 1.5rem; }
+  .empty { margin-top: 1.5rem; color: var(--muted); border-left: 3px solid var(--line); padding-left: .9rem; }
+  .exchange { margin-top: 1.75rem; }
+  .q { margin: 0 0 .5rem; font-weight: 600; border-left: 3px solid var(--accent); padding-left: .8rem; }
+  .a { padding-left: calc(.8rem + 3px); max-width: 40rem; }
+  .a p { margin: 0 0 .75rem; white-space: pre-wrap; }
+  .status { color: var(--muted); }
+  .error { color: var(--alert); }
+  .cite {
+    font: inherit; font-size: .75em; vertical-align: super; line-height: 0;
+    color: var(--accent); background: none; border: 0; padding: 0 .12em; cursor: pointer;
+    text-decoration: underline;
+  }
+  details.src { border-top: 1px solid var(--line); padding: .45rem 0; font-size: .9rem; }
+  details.src:last-of-type { border-bottom: 1px solid var(--line); }
+  details.src summary { cursor: pointer; color: var(--ink); }
+  details.src .snippet { margin: .4rem 0 .2rem; color: var(--muted); }
+  .meta { margin: .6rem 0 0; font-size: .82rem; color: var(--muted); }
+  form {
+    position: sticky; bottom: 0; background: var(--paper);
+    padding-top: .75rem; padding-bottom: 1.25rem; border-top: 1px solid var(--line);
+    display: flex; gap: .6rem; align-items: flex-end;
+  }
+  textarea {
+    flex: 1; resize: none; font: inherit; color: var(--ink);
+    background: var(--card); border: 1px solid var(--line); border-radius: 4px; padding: .6rem .75rem;
+  }
+  button.send {
+    font: inherit; font-weight: 600; color: var(--accent-ink); background: var(--accent);
+    border: 0; border-radius: 4px; padding: .65rem 1.2rem; cursor: pointer;
+  }
+  button.send:disabled { opacity: .55; cursor: progress; }
+  :focus-visible { outline: 3px solid #f59e0b; outline-offset: 2px; }
+  @media (max-width: 30rem) { h1 { font-size: 1.7rem; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>Florida Poly Dining</h1>
+  <p>Ask about dining hours, locations, menus and meal plans. Answers come from the dining documents and link back to their sources.</p>
+</header>
+
+<main id="log" aria-live="polite">
+  <p class="empty" id="empty">Type a question below to get started.</p>
+</main>
+
+<form id="form">
+  <label for="q" hidden>Your question</label>
+  <textarea id="q" rows="2" maxlength="500" placeholder="What are the dining hours on weekends?" required></textarea>
+  <button class="send" id="send" type="submit">Ask</button>
+</form>
+
+<script>
+  const log = document.getElementById('log');
+  const form = document.getElementById('form');
+  const input = document.getElementById('q');
+  const send = document.getElementById('send');
+  let count = 0;
+
+  function el(tag, cls, text) {
+    const node = document.createElement(tag);
+    if (cls) node.className = cls;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  }
+
+  function renderAnswer(box, data, id) {
+    box.replaceChildren();
+    const p = el('p');
+    data.answer.split(/(\[\d+\])/g).forEach(part => {
+      const m = part.match(/^\[(\d+)\]$/);
+      if (m) {
+        const b = el('button', 'cite', part);
+        b.type = 'button';
+        b.setAttribute('aria-label', 'Show source ' + m[1]);
+        b.addEventListener('click', () => {
+          const d = document.getElementById('src-' + id + '-' + m[1]);
+          if (d) { d.open = true; d.querySelector('summary').focus(); }
+        });
+        p.append(b);
+      } else if (part) {
+        p.append(document.createTextNode(part));
+      }
+    });
+    box.append(p);
+    data.sources.forEach(s => {
+      const d = el('details', 'src');
+      d.id = 'src-' + id + '-' + s.n;
+      d.append(el('summary', '', '[' + s.n + '] ' + (s.source || 'Chunk ' + s.id) + ' (match ' + s.score + ')'));
+      d.append(el('p', 'snippet', s.snippet));
+      box.append(d);
+    });
+    box.append(el('p', 'meta', 'Answered by ' + data.served_by + ' in ' + data.seconds + ' s'));
+  }
+
+  form.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const question = input.value.trim();
+    if (!question) return;
+    document.getElementById('empty')?.remove();
+    input.value = '';
+    send.disabled = true;
+
+    const id = ++count;
+    const ex = el('article', 'exchange');
+    const box = el('div', 'a');
+    const status = el('p', 'status', 'Searching the dining documents...');
+    box.append(status);
+    ex.append(el('p', 'q', question), box);
+    log.append(ex);
+    ex.scrollIntoView({ block: 'end' });
+
+    const slow = setTimeout(() => {
+      status.textContent = 'Writing an answer. This can take up to a minute.';
+    }, 4000);
+
+    try {
+      const res = await fetch('/api/chat', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ question })
+      });
+      const data = await res.json().catch(() => ({}));
+      if (res.status === 429) throw new Error('Too many questions at once. Wait a few seconds and ask again.');
+      if (!res.ok) throw new Error(data.error || 'Something went wrong. Try again.');
+      renderAnswer(box, data, id);
+    } catch (err) {
+      status.className = 'error';
+      status.textContent = err.message || 'Could not reach the server. Check your connection and try again.';
+    } finally {
+      clearTimeout(slow);
+      send.disabled = false;
+      input.focus();
+      ex.scrollIntoView({ block: 'end' });
+    }
+  });
+
+  input.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' && !e.shiftKey) { e.preventDefault(); form.requestSubmit(); }
+  });
+</script>
+</body>
+</html>

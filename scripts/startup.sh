@@ -149,6 +149,12 @@ if [ -f compose.ai.yml ]; then
   stage_models || echo "WARNING: model staging failed (see messages above)"
 fi
 
+# Build the web image from florida-poly-dining/web (cached, so a no-op when nothing changed).
+if [[ " ${COMPOSE_FILES[*]} " == *" compose.ai.yml "* ]]; then
+  docker compose "${COMPOSE_FILES[@]}" build web \
+    || echo "WARNING: web image build failed (see messages above)"
+fi
+
 # Not fatal: on a first boot the models may not be pulled yet, so the inference health check
 # can time out. The infrastructure above is already built; fix the cause and re-run the script.
 docker compose "${COMPOSE_FILES[@]}" up -d --wait \

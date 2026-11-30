@@ -12,9 +12,10 @@ from urllib.request import Request, urlopen
 import pymysql
 
 
-def embed(base, model, content):
+def embed(base, model, content, prefix='search_document: '):
+    # nomic-embed-text needs a task prefix: documents here, 'search_query: ' for questions.
     request = Request(base.rstrip('/') + '/api/embed',
-                      data=json.dumps({'model': model, 'input': content, 'truncate': False}).encode(),
+                      data=json.dumps({'model': model, 'input': prefix + content, 'truncate': False}).encode(),
                       headers={'Content-Type': 'application/json'})
     with urlopen(request, timeout=180) as response:
         vector = json.load(response)['embeddings'][0]
