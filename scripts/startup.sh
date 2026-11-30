@@ -186,6 +186,19 @@ if [ "${#COMPOSE_FILES[@]}" -gt 2 ] && [ -f scripts/embed.py ]; then
   ingest_embeddings || echo "WARNING: embedding load did not finish (models missing or Ollama down); it retries on the next run"
 fi
 
+# ---------- 5c. Observability: Prometheus, Grafana, node-exporter (own compose project) ----------
+# Separate project because compose.observability.yml joins the existing dining_internal network
+# as an external network. Grafana listens on 127.0.0.1:3000 only (reach it through an IAP tunnel).
+if [ -f compose.observability.yml ]; then
+  obs_net="$(docker network ls --filter name=dining_internal --format '{{.Name}}' | head -n1)"
+  if [ -n "$obs_net" ]; then
+    DINING_NETWORK="$obs_net" docker compose -p rag-observability -f compose.observability.yml up -d \
+      || echo "WARNING: observability stack did not start (see messages above)"
+  else
+    echo "no dining_internal network found, skipping observability"
+  fi
+fi
+
 # ---------- 6. Web autoscaler (3 to 6 containers), kept running by systemd ----------
 if [ -f "$APP_DIR/scripts/rag-autoscale.service" ] && [ -n "${WEB_IMAGE:-}" ]; then
   chmod +x "$APP_DIR/scripts/autoscale.sh"

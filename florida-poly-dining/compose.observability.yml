@@ -43,13 +43,14 @@ services:
     cpus: 0.5
     mem_limit: 512m
     ports:
-      - "127.0.0.1:3000:3000"
+      - "127.0.0.1:3000:3000"   # localhost only; reach it through an IAP SSH tunnel
     volumes:
       - grafana_data:/var/lib/grafana
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     networks:
-      - dining_internal
+      - dining_internal   # reaches Prometheus
+      - default           # normal bridge: dining_internal is internal-only and cannot publish ports
     depends_on:
       - prometheus
 

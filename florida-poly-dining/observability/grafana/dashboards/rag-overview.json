@@ -203,12 +203,18 @@
       "targets": [
         {
           "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(web_request_seconds_bucket[5m])))",
+          "legendFormat": "p50",
+          "refId": "B"
+        },
+        {
+          "editorMode": "code",
           "expr": "histogram_quantile(0.95, sum by (le) (rate(web_request_seconds_bucket[5m])))",
           "legendFormat": "p95",
           "refId": "A"
         }
       ],
-      "title": "Web response latency (p95)",
+      "title": "Web response latency (p50 / p95)",
       "type": "timeseries"
     },
     {
@@ -253,12 +259,18 @@
       "targets": [
         {
           "editorMode": "code",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(ai_time_to_first_token_seconds_bucket[5m])))",
+          "legendFormat": "p50",
+          "refId": "B"
+        },
+        {
+          "editorMode": "code",
           "expr": "histogram_quantile(0.95, sum by (le) (rate(ai_time_to_first_token_seconds_bucket[5m])))",
-          "legendFormat": "Approx. p95",
+          "legendFormat": "p95",
           "refId": "A"
         }
       ],
-      "title": "RAG time to first token (approx. p95)",
+      "title": "RAG time to first token (approx. p50 / p95)",
       "type": "timeseries"
     },
     {
