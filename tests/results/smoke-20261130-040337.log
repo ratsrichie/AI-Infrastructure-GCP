@@ -1,0 +1,13 @@
+=== smoke test  2026-11-30T04:03:37+00:00 ===
+commit: 0bf9bad  base_url: http://localhost
+[PASS] front end reachable: GET / -> 200
+[PASS] nginx /healthz -> 200
+[PASS] mariadb is healthy
+[PASS] ollama-1 is healthy
+[PASS] ollama-2 is healthy
+answer (first 600 chars): {"answer":"4","seconds":0.5,"served_by":"33ad49a19c8e","sources":[{"id":"0a82e855c004872d5e63dc67843a627d370635869274c2b4946770393c463c2c","n":1,"score":0.609,"snippet":"Restaurant: The Fuse. Category/station: Stack. Item: Dill Pickle Spears. Portion as reported: 1 each. Calories as reported: 5 cal. Dietary tags as reported: VG. Description/notes: not supplied. Included in user-reported $18 AYCE buffet admi","source":"Florida Poly Dining Menu Database(1).pdf, p. 12","url":"https://dineoncampus.com/flpoly"},{"id":"3eca11685fd707707ca4179300f0b0acdd5958418ca379d7a9cdd6307edae220","n":2,"score":0
+[PASS] answer contains the known fact
+[PASS] answer shows a cited source
+[PASS] port 3306 is closed on localhost
+[PASS] port 5432 is closed on localhost
+[PASS] port 11434 is closed on localhost

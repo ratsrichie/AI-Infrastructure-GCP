@@ -1,0 +1,84 @@
+=== load test  2026-11-30T04:06:45+00:00 ===
+commit: 0bf9bad  base_url: http://localhost
+--- containers before
+NAMES                            IMAGE                   STATUS
+florida-poly-dining-web-3        flpoly-web:1.0          Up 9 minutes (healthy)
+florida-poly-dining-web-2        flpoly-web:1.0          Up 9 minutes (healthy)
+florida-poly-dining-web-1        flpoly-web:1.0          Up 9 minutes (healthy)
+florida-poly-dining-nginx-1      nginx:1.27.3            Up 5 hours (healthy)
+florida-poly-dining-ollama-1-1   ollama/ollama:0.11.10   Up 5 hours (healthy)
+florida-poly-dining-ollama-2-1   ollama/ollama:0.11.10   Up 5 hours (healthy)
+florida-poly-dining-mariadb-1    mariadb:11.8.9          Up 19 hours (healthy)
+--- ab -n 5000 -c 50 http://localhost/
+This is ApacheBench, Version 2.3 <$Revision$>
+Copyright 1996 Adam Twiss, Zeus Technology Ltd, http://www.zeustech.net/
+Licensed to The Apache Software Foundation, http://www.apache.org/
+
+Benchmarking localhost (be patient)
+Completed 500 requests
+Completed 1000 requests
+Completed 1500 requests
+Completed 2000 requests
+Completed 2500 requests
+Completed 3000 requests
+Completed 3500 requests
+Completed 4000 requests
+Completed 4500 requests
+Completed 5000 requests
+Finished 5000 requests
+
+
+Server Software:        nginx/1.27.3
+Server Hostname:        localhost
+Server Port:            80
+
+Document Path:          /
+Document Length:        6537 bytes
+
+Concurrency Level:      50
+Time taken for tests:   6.919 seconds
+Complete requests:      5000
+Failed requests:        0
+Total transferred:      34690000 bytes
+HTML transferred:       32685000 bytes
+Requests per second:    722.64 [#/sec] (mean)
+Time per request:       69.191 [ms] (mean)
+Time per request:       1.384 [ms] (mean, across all concurrent requests)
+Transfer rate:          4896.18 [Kbytes/sec] received
+
+Connection Times (ms)
+              min  mean[+/-sd] median   max
+Connect:        0    0   0.5      0       7
+Processing:     2   68  47.6     71     309
+Waiting:        2   68  47.6     71     309
+Total:          2   68  47.6     71     309
+
+Percentage of the requests served within a certain time (ms)
+  50%     71
+  66%     87
+  75%     96
+  80%    102
+  90%    124
+  95%    161
+  98%    186
+  99%    202
+ 100%    309 (longest request)
+web containers sampled during test (count x occurrences):
+      5 3
+[PASS] no failed requests (Failed requests: 0)
+[PASS] no non-2xx responses
+--- requests served per web container IP
+      1 172.18.0.3
+      1 172.18.0.4
+   1682 172.18.0.5
+   1628 172.18.0.6
+   1691 172.18.0.7
+  florida-poly-dining-web-3 (172.18.0.7) served traffic
+  florida-poly-dining-web-2 (172.18.0.6) served traffic
+  florida-poly-dining-web-1 (172.18.0.5) served traffic
+[PASS] all web containers served traffic
+--- containers after
+florida-poly-dining-web-3  Up 9 minutes (healthy)
+florida-poly-dining-web-2  Up 9 minutes (healthy)
+florida-poly-dining-web-1  Up 9 minutes (healthy)
+[FAIL] scaling peaked at 3 of 6 (rerun, raise AB_REQUESTS, or lower UP_PCT)

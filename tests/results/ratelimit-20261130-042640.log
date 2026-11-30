@@ -1,0 +1,12 @@
+=== ratelimit test  2026-11-30T04:26:40+00:00 ===
+commit: 33005a7  base_url: http://localhost
+--- 40 simultaneous POSTs to http://localhost/api/chat
+response codes (count code):
+      6 000
+     34 429
+[PASS] HTTP 429 returned for 34 of 40 requests
+[PASS] 6 requests were still allowed through
+--- recovery check (waiting 10 s)
+[PASS] /healthz -> 200 after burst
+[PASS] front end -> 200 after burst
+[PASS] 6 web containers still running
