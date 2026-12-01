@@ -44,13 +44,17 @@ services:
     mem_limit: 512m
     ports:
       - "127.0.0.1:3000:3000"   # localhost only; reach it through an IAP SSH tunnel
+    environment:
+      # Cloud Shell Web Preview sends its own https://8080-... address as the Origin.
+      # Grafana rejects it ("origin not allowed") unless that host is trusted.
+      GF_SECURITY_CSRF_TRUSTED_ORIGINS: "${GRAFANA_TRUSTED_ORIGINS:-}"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
       - ./observability/grafana/dashboards:/var/lib/grafana/dashboards:ro
     networks:
-      - dining_internal   # reaches Prometheus
-      - default           # normal bridge: dining_internal is internal-only and cannot publish ports
+      - dining_internal
+      - default
     depends_on:
       - prometheus
     environment:
