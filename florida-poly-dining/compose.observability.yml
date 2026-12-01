@@ -45,9 +45,9 @@ services:
     ports:
       - "127.0.0.1:3000:3000"   # localhost only; reach it through an IAP SSH tunnel
     environment:
-      # Cloud Shell Web Preview sends its own https://8080-... address as the Origin.
-      # Grafana rejects it ("origin not allowed") unless that host is trusted.
-      GF_SECURITY_CSRF_TRUSTED_ORIGINS: "${GRAFANA_TRUSTED_ORIGINS:-}"
+      GF_AUTH_ANONYMOUS_ENABLED: "true"
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+      GF_SECURITY_CSRF_ADDITIONAL_HEADERS: "X-Forwarded-Host"
     volumes:
       - grafana_data:/var/lib/grafana
       - ./observability/grafana/provisioning:/etc/grafana/provisioning:ro
@@ -57,10 +57,6 @@ services:
       - default
     depends_on:
       - prometheus
-    environment:
-      GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
-      GF_SECURITY_CSRF_ADDITIONAL_HEADERS: "X-Forwarded-Host"
 
 networks:
   dining_internal:
