@@ -59,8 +59,8 @@ services:
       - prometheus
     environment:
       GF_AUTH_ANONYMOUS_ENABLED: "true"
-      GF_AUTH_ANONYMOUS_ORG_ROLE: Viewer
-      GF_SECURITY_CSRF_ADDITIONAL_HEADERS: X-Forwarded-Host
+      GF_AUTH_ANONYMOUS_ORG_ROLE: "Viewer"
+      GF_SECURITY_CSRF_ADDITIONAL_HEADERS: "X-Forwarded-Host"
 
 networks:
   dining_internal:
