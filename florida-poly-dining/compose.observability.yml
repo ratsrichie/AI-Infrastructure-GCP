@@ -53,6 +53,8 @@ services:
       - default           # normal bridge: dining_internal is internal-only and cannot publish ports
     depends_on:
       - prometheus
+    environment:
+      GF_SECURITY_CSRF_TRUSTED_ORIGINS: "https://3000-cs-a22bbcaf-5dac-4bb0-9358-95109415c721.cs-us-east1-vpcf.cloudshell.dev"
 
 networks:
   dining_internal:
